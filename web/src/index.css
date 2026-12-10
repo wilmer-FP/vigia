@@ -548,3 +548,21 @@ select:focus-visible {
 @media (max-width: 600px) {
   .topbar .brand-mark { width: 60px; height: 40px; }
 }
+
+.map-report-alert-dot, .new-alert-legend {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #e1192e;
+  box-shadow: 0 0 0 1px #a20e1b;
+}
+.new-alert-legend { display: inline-block; margin-inline: 3px 7px; }
+.leaflet-tooltip.map-report-tooltip { padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+.map-report-preview { width: min(230px, 64vw); color: #172822; background: #fff; border-radius: 10px; overflow: hidden; }
+.map-report-preview img { display: block; width: 100%; height: 95px; object-fit: cover; }
+.map-report-preview-body { display: grid; justify-items: start; gap: 5px; padding: 9px; }
+.map-report-preview-body > strong { font-size: 1.05rem; }
+.map-report-preview-body dl { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; margin: 0; }
+.map-report-preview-body dd { margin: 0; font-weight: 700; }
+.map-report-new { color: #a20e1b; font-weight: 700; }

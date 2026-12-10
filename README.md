@@ -90,11 +90,13 @@ El escenario tiene dos valores, que el administrador ajusta desde su panel (ver 
 - **Lluvia adicional para los próximos 3 días:** se suma al pronóstico de Open-Meteo.
 - **Lluvia acumulada durante el último mes:** representa qué tan húmedo está el suelo. Si no se modifica, se utiliza el valor observado.
 
-El mapa público muestra siempre ese escenario y lo indica con un aviso cuando es simulado.
+El mapa ciudadano permite activar ese escenario desde Simular lluvia y lo identifica con un aviso.
 
 El modelo de activación por lluvia es bastante sensible a las precipitaciones del mes anterior. Por ejemplo, durante la temporada seca, incluso 250 mm de lluvia en 3 días pueden mantener el riesgo en nivel "bajo". Sin embargo, después de un mes lluvioso, 60 mm pueden ser suficientes para alcanzar el nivel "alto".
 
 Al seleccionar una celda del mapa se puede consultar por qué tiene ese nivel de riesgo, utilizando las contribuciones SHAP de ambos modelos.
+
+El mapa ciudadano muestra la precipitación actual, el acumulado y el pico horario de las próximas 24 horas. Por defecto, el mapa usa el tiempo real. La lluvia actual y el pronóstico de 24 horas cuentan como señal directa de acumulación, además del modelo XGBoost y la susceptibilidad del terreno. La señal de corto plazo usa los umbrales del acumulado de tres días (40,6 mm para medio y 64,7 mm para alto) como referencia orientativa cuando ese volumen ya se concentra en una ventana más corta. La simulación personal ensaya un aguacero en el momento y el escenario de administración se puede consultar desde el mapa.
 
 ### Cómo ejecutar la demostración
 
