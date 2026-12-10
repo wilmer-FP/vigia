@@ -19,7 +19,7 @@ test('new arrivals are saved once and remain unread after popup dismissal or rel
   assert.equal(restored.items.length, 1)
 })
 test('missed reports are recovered after reopening without resurrecting read notices', () => {
-  const state = advanceNotifications({ cursor: 1, items: [], popups: false }, [report(2)], now).state
+  const state = advanceNotifications({ cursor: 1, items: [], popups: false, sound: true }, [report(2)], now).state
   state.items[0].read = true
   const restored = parseNotifications(JSON.stringify(state), now)
   const next = advanceNotifications(restored, [report(2), report(3)], now)
@@ -29,8 +29,8 @@ test('missed reports are recovered after reopening without resurrecting read not
 test('expired and doubtful reports are not announced and saved history is bounded', () => {
   const list = [report(2, { created_at: new Date(now - NOTIFICATION_TTL - 1).toISOString() }),
     report(3, { result: 'dudosa' }), report(4, { label: 'ninguno', result: 'sin_evento' })]
-  assert.equal(advanceNotifications({ cursor: 1, items: [], popups: true }, list, now).arrivals.length, 0)
-  const next = advanceNotifications({ cursor: 0, items: [], popups: true }, Array.from({length: 150}, (_, i) => report(i + 1)), now)
+  assert.equal(advanceNotifications({ cursor: 1, items: [], popups: true, sound: true }, list, now).arrivals.length, 0)
+  const next = advanceNotifications({ cursor: 0, items: [], popups: true, sound: true }, Array.from({length: 150}, (_, i) => report(i + 1)), now)
   assert.equal(next.state.items.length, MAX_NOTIFICATIONS)
 })
 test('malformed local storage is ignored and duplicates are removed', () => {
@@ -38,4 +38,30 @@ test('malformed local storage is ignored and duplicates are removed', () => {
   const item = { id: 1, label: 'incendio', barrio: 'Brighton', created_at: new Date(now).toISOString(), read: false }
   const state = parseNotifications(JSON.stringify({ cursor: 1, items: [null, item, item, {...item, id: -1}] }), now)
   assert.equal(state.items.length, 1)
+})
+
+
+test('sound and popups default on, including migration of existing saved history', () => {
+  assert.equal(emptyNotifications().sound, true)
+  const restored = parseNotifications(JSON.stringify({ cursor: 5, items: [], popups: false }), now)
+  assert.equal(restored.sound, true)
+  assert.equal(restored.popups, false)
+})
+
+test('explicit mute survives reload and subsequent arrivals without disabling popups', () => {
+  const muted = { cursor: 1, items: [], popups: true, sound: false }
+  const restored = parseNotifications(JSON.stringify(muted), now)
+  const next = advanceNotifications(restored, [report(2)], now)
+  assert.equal(next.state.sound, false)
+  assert.equal(next.state.popups, true)
+  assert.equal(next.arrivals.length, 1)
+  assert.equal(parseNotifications(JSON.stringify(next.state), now).sound, false)
+})
+
+test('enabled sound survives reload, updates and read history', () => {
+  const state = advanceNotifications({ cursor: 1, items: [], popups: false, sound: true }, [report(2)], now).state
+  const restored = parseNotifications(JSON.stringify({ ...state, items: state.items.map(item => ({ ...item, read: true })) }), now)
+  assert.equal(restored.sound, true)
+  assert.equal(restored.popups, false)
+  assert.equal(restored.items[0].read, true)
 })

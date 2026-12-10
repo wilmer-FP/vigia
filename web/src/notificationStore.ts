@@ -4,8 +4,8 @@ export const NOTIFICATION_KEY = 'geoalertabot-notifications-v1'
 export const MAX_NOTIFICATIONS = 100
 export const NOTIFICATION_TTL = 72 * 60 * 60 * 1000
 export type Notice = { id: number; label: Report['label']; barrio: string; created_at: string; read: boolean }
-export type NotificationState = { cursor: number | null; items: Notice[]; popups: boolean }
-export const emptyNotifications = (): NotificationState => ({ cursor: null, items: [], popups: true })
+export type NotificationState = { cursor: number | null; items: Notice[]; popups: boolean; sound: boolean }
+export const emptyNotifications = (): NotificationState => ({ cursor: null, items: [], popups: true, sound: true })
 
 export function parseNotifications(raw: string | null, now = Date.now()): NotificationState {
   try {
@@ -18,7 +18,7 @@ export function parseNotifications(raw: string | null, now = Date.now()): Notifi
       .map((item: Notice) => ({ id: item.id, label: item.label, barrio: item.barrio, created_at: item.created_at, read: item.read === true }))
     return { cursor: Number.isSafeInteger(value.cursor) && value.cursor >= 0 ? value.cursor : null,
       items: [...new Map<number, Notice>(items.map((item: Notice) => [item.id, item])).values()]
-        .sort((a, b) => b.id - a.id).slice(0, MAX_NOTIFICATIONS), popups: value.popups !== false }
+        .sort((a, b) => b.id - a.id).slice(0, MAX_NOTIFICATIONS), popups: value.popups !== false, sound: value.sound !== false }
   } catch { return emptyNotifications() }
 }
 
