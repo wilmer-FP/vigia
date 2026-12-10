@@ -39,7 +39,8 @@ export function AlertsDrawer({ open, onClose, reports, onShowMap, notifications 
             <button className="notification-toggle" type="button" role="switch" aria-label="Sonido de alertas" aria-checked={notifications.soundEnabled} onClick={() => void notifications.toggleSound()}><span /></button></div>
           <div className="notification-setting"><span><MessageSquare size={18} aria-hidden="true" />Avisos emergentes</span>
             <button className="notification-toggle" type="button" role="switch" aria-label="Avisos emergentes" aria-checked={notifications.state.popups} onClick={notifications.togglePopups}><span /></button></div>
-          <p>Los avisos llegan mientras la página está abierta. Activa el sonido en cada visita; al activarlo escucharás una prueba.</p>
+          <p>Tu preferencia queda guardada al recargar. Los avisos llegan mientras la página está abierta.</p>
+          {notifications.soundEnabled && !notifications.soundReady && <p role="status">Sonido activado. Si el navegador lo pausa, se habilitará al tocar la página.</p>}
           {notifications.soundError && <p role="status">{notifications.soundError}</p>}
           {notifications.storageError && <p role="status">{notifications.storageError}</p>}
         </section>

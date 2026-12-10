@@ -23,11 +23,10 @@ export function useReportNotifications() {
   const [state, setState] = useState(load)
   const current = useRef(state)
   const [popup, setPopup] = useState<{ report: Report; count: number } | null>(null)
-  const [soundEnabled, setSoundEnabled] = useState(false)
+  const [soundReady, setSoundReady] = useState(false)
   const [soundError, setSoundError] = useState('')
   const [storageError, setStorageError] = useState('')
   const audio = useRef<AudioContext | null>(null)
-  const audioBusy = useRef(false)
 
   const save = useCallback((next: NotificationState) => {
     current.current = next; setState(next)
@@ -41,7 +40,7 @@ export function useReportNotifications() {
     if (!next.arrivals.length) return
     const latest = next.arrivals.reduce((a, b) => a.id > b.id ? a : b)
     if (next.state.popups) setPopup({ report: latest, count: next.arrivals.length })
-    if (audio.current?.state === 'running') playAlert(audio.current)
+    if (next.state.sound && audio.current?.state === 'running') playAlert(audio.current)
   }, [save])
 
   useEffect(() => {
@@ -61,28 +60,61 @@ export function useReportNotifications() {
   }, [popup])
   useEffect(() => () => { void audio.current?.close(); audio.current = null }, [])
 
-  async function toggleSound() {
-    if (audioBusy.current) return
-    audioBusy.current = true
+  const prepareSound = useCallback((preview = false) => {
+    if (!current.current.sound) return
     try {
-      if (audio.current?.state === 'running') {
-        await audio.current.suspend(); setSoundEnabled(false)
-      } else {
-        if (!audio.current) {
-          const created = new AudioContext()
-          created.addEventListener('statechange', () => setSoundEnabled(created.state === 'running'))
-          audio.current = created
-        }
-        const context = audio.current
-        await context.resume()
-        if (context.state !== 'running') throw new Error('Audio suspendido')
-        playAlert(context); setSoundEnabled(true)
+      if (!audio.current) {
+        const created = new AudioContext()
+        created.addEventListener('statechange', () => {
+          if (audio.current !== created) return
+          if (!current.current.sound && created.state === 'running') void created.suspend().catch(() => {})
+          setSoundReady(current.current.sound && created.state === 'running')
+        })
+        audio.current = created
       }
-      setSoundError('')
-    } catch { setSoundError('El navegador bloqueó el sonido. Pulsa de nuevo para activarlo.'); setSoundEnabled(false) }
-    finally { audioBusy.current = false }
+      const context = audio.current
+      void context.resume().then(() => {
+        if (audio.current !== context) return
+        if (!current.current.sound) { void context.suspend().catch(() => {}); return }
+        setSoundReady(context.state === 'running')
+        setSoundError('')
+        if (preview && context.state === 'running') playAlert(context)
+      }).catch(() => {
+        if (audio.current !== context) return
+        setSoundReady(false)
+        if (preview) setSoundError('El navegador bloqueó el sonido. Toca la página para habilitarlo.')
+      })
+    } catch {
+      if (preview) setSoundError('El navegador no pudo habilitar el sonido.')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!state.sound) { void audio.current?.suspend().catch(() => {}); return }
+    // Resume immediately when allowed, or during the next real user gesture.
+    // Browser suspension never changes the saved preference.
+    const unlock = () => prepareSound()
+    const frame = requestAnimationFrame(unlock)
+    document.addEventListener('pointerdown', unlock, true)
+    document.addEventListener('keydown', unlock, true)
+    return () => {
+      cancelAnimationFrame(frame)
+      document.removeEventListener('pointerdown', unlock, true)
+      document.removeEventListener('keydown', unlock, true)
+    }
+  }, [state.sound, prepareSound])
+
+  function toggleSound() {
+    const next = !current.current.sound
+    save({ ...current.current, sound: next })
+    setSoundError('')
+    if (next) prepareSound(true)
+    else {
+      setSoundReady(false)
+      void audio.current?.suspend().catch(() => {})
+    }
   }
-  return { state, popup, soundEnabled, soundError, storageError, receive, toggleSound,
+  return { state, popup, soundEnabled: state.sound, soundReady, soundError, storageError, receive, toggleSound,
     unread: state.items.filter(item => !item.read).length,
     dismissPopup: () => setPopup(null),
     markRead: () => save({ ...current.current, items: current.current.items.map(item => ({ ...item, read: true })) }),

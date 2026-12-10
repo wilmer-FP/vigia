@@ -339,9 +339,10 @@ encoder ONNX, almacenamiento persistente, Telegram opcional, respaldos y actuali
 ### Centro de alertas
 
 Inicio y mapa incluyen controles de sonido y avisos emergentes en Alertas, contador de
-notificaciones sin leer e historial local de hasta 100 avisos durante 72 horas. El
-sonido requiere activación en cada visita y la página debe permanecer abierta para
-recibir avisos; no se usa push del sistema operativo. Los avisos pendientes pueden
+notificaciones sin leer e historial local de hasta 100 avisos durante 72 horas. La
+preferencia de sonido queda guardada hasta que el usuario la cambie; el navegador puede
+requerir un primer toque tras recargar para habilitar el audio. La página debe permanecer
+abierta para recibir avisos; no se usa push del sistema operativo. Los avisos pendientes pueden
 recuperarse al volver a abrir, si los reportes siguen en la ventana de 72 horas.
 
 Pruebas de notificaciones: `cd web` y `node --experimental-strip-types --test tests/notifications.test.ts`.
