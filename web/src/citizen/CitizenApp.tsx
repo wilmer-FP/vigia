@@ -1,3 +1,5 @@
+import { useReportNotifications } from '../useReportNotifications'
+import { NotificationPopup } from '../NotificationPopup'
 import { GeoChat } from '../GeoChat'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -31,7 +33,6 @@ import { LocationCard, type MapPosition } from './LocationCard'
 const POLL_MS = 3000
 const RESYNC_EVERY = 10
 const WEATHER_REFRESH_MS = 60_000
-const TOAST_MS = 7000
 const REPORT_TTL_MS = 72 * 60 * 60 * 1000
 const REAL_FORECAST: Scenario = { extraRainMm: 0, monthRainMm: null }
 
@@ -52,24 +53,9 @@ function sameScenario(a: Scenario, b: Scenario): boolean {
   return a.extraRainMm === b.extraRainMm && a.monthRainMm === b.monthRainMm
 }
 
-function playAlert(context: AudioContext) {
-  const start = context.currentTime
-  for (const [offset, frequency] of [[0, 660], [0.2, 880]]) {
-    const tone = context.createOscillator()
-    const volume = context.createGain()
-    const time = start + offset
-    tone.frequency.value = frequency
-    volume.gain.setValueAtTime(0, time)
-    volume.gain.linearRampToValueAtTime(0.16, time + 0.025)
-    volume.gain.linearRampToValueAtTime(0, time + 0.16)
-    tone.connect(volume).connect(context.destination)
-    tone.start(time)
-    tone.stop(time + 0.17)
-    tone.onended = () => { tone.disconnect(); volume.disconnect() }
-  }
-}
-
 export default function CitizenApp() {
+  const notifications = useReportNotifications()
+  const receiveNotifications = notifications.receive
   const [alertsOpen, setAlertsOpen] = useState(() => ['#alertas', '#reportes'].includes(window.location.hash))
   const focusedRequested = useRef(false)
   const [config, setConfig] = useState<AppConfig | null>(null)
@@ -90,10 +76,6 @@ export default function CitizenApp() {
   const [reports, setReports] = useState<Report[]>([])
   const [reportsVersion, setReportsVersion] = useState(0)
   const [newReportIds, setNewReportIds] = useState<ReadonlySet<number>>(() => new Set())
-  const [soundEnabled, setSoundEnabled] = useState(false)
-  const [soundError, setSoundError] = useState('')
-  const audio = useRef<AudioContext | null>(null)
-  const [toast, setToast] = useState<Report | null>(null)
   const [selectedCellId, setSelectedCellId] = useState<string | null>(null)
   const [focus, setFocus] = useState<{ cellId: string; nonce: number } | null>(null)
   const [explanation, setExplanation] = useState<Explanation | null>(null)
@@ -101,6 +83,7 @@ export default function CitizenApp() {
   const [layers, setLayers] = useState<MapLayers>({ cells: true, reports: true, barrios: true })
   const [position, setPosition] = useState<MapPosition | null>(null)
   const [locationFocus, setLocationFocus] = useState(0)
+  const [mapControlHost, setMapControlHost] = useState<HTMLDivElement | null>(null)
   const [mapWarningHost, setMapWarningHost] = useState<HTMLDivElement | null>(null)
   const [tracking, setTracking] = useState(false)
   const [realRisk, setRealRisk] = useState<RiskResponse | null>(null)
@@ -141,6 +124,7 @@ export default function CitizenApp() {
         const next = resync ? data.reports.filter(fresh) : [...list, ...data.reports].filter(fresh)
         const arrivals = first ? [] : data.reports.filter((report) => report.id > latestId && fresh(report))
         latestId = Math.max(latestId, data.latest_id)
+        receiveNotifications(next)
         if (next.map((r) => r.id).join() === list.map((r) => r.id).join()) return
         list = next
         setReports(next)
@@ -157,10 +141,7 @@ export default function CitizenApp() {
           const active = new Set(next.map((report) => report.id))
           return new Set([...previous, ...arrivals.map((report) => report.id)].filter((id) => active.has(id)))
         })
-        if (arrivals.length) {
-          setToast(arrivals.reduce((latest, report) => report.id > latest.id ? report : latest))
-          if (audio.current?.state === 'running') playAlert(audio.current)
-        }
+
       } catch {
         // the next poll retries
       } finally {
@@ -172,13 +153,7 @@ export default function CitizenApp() {
       stopped = true
       clearTimeout(timer)
     }
-  }, [])
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => setToast(null), TOAST_MS)
-    return () => clearTimeout(timer)
-  }, [toast])
+  }, [receiveNotifications])
 
   useEffect(() => {
     const timer = setInterval(() => setWeatherVersion((version) => version + 1), WEATHER_REFRESH_MS)
@@ -234,29 +209,6 @@ export default function CitizenApp() {
     return () => controller.abort()
   }, [tracking, simulated, weatherVersion, reportsVersion])
 
-  useEffect(() => () => {
-    if (audio.current) void audio.current.close()
-    audio.current = null
-  }, [])
-
-  async function toggleSound() {
-    if (soundEnabled && audio.current) {
-      await audio.current.suspend()
-      setSoundEnabled(false)
-      return
-    }
-    try {
-      const context = audio.current ?? new AudioContext()
-      audio.current = context
-      await context.resume()
-      playAlert(context)
-      setSoundEnabled(true)
-      setSoundError('')
-    } catch {
-      setSoundError('El navegador no pudo activar el sonido.')
-    }
-  }
-
   function toggleEvent(label: EventLabel) {
     setVisibleEvents((current) => {
       const next = new Set(current)
@@ -274,6 +226,11 @@ export default function CitizenApp() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
+  function openAlerts() {
+    notifications.markRead()
+    setAlertsOpen(true)
+  }
+
   function closeAlerts() {
     setAlertsOpen(false)
     if (['#alertas', '#reportes'].includes(window.location.hash)) {
@@ -290,9 +247,10 @@ export default function CitizenApp() {
 
   return (
     <div className="citizen">
-      <SiteHeader current="mapa" onAlerts={() => setAlertsOpen(true)} alertsOpen={alertsOpen} />
+      <SiteHeader current="mapa" onAlerts={openAlerts} alertsOpen={alertsOpen} unread={notifications.unread} />
       <GeoChat config={config} barrios={barrios} />
-      <AlertsDrawer open={alertsOpen} onClose={closeAlerts} reports={reports} onShowMap={showOnMap} />
+      <NotificationPopup notifications={notifications} onOpen={openAlerts} />
+      <AlertsDrawer notifications={notifications} open={alertsOpen} onClose={closeAlerts} reports={reports} onShowMap={showOnMap} />
 
       <aside className="side side-left" aria-label="Filtros del mapa">
         <section className="intro">
@@ -390,14 +348,10 @@ export default function CitizenApp() {
             {risk?.month_rain_mm != null && ` · ${risk.month_rain_mm} mm el último mes`}
           </div>
         )}
+        <div className="map-location-controls" ref={setMapControlHost} />
         <div className="map-location-warning" ref={setMapWarningHost} />
         {config?.bot_url && <BotPoster botUrl={config.bot_url} />}
-        {toast && toast.label !== 'ninguno' && (
-          <div className="toast" role="status">
-            <EventIcon label={toast.label} />
-            <b>Nuevo reporte en {toast.barrio}:</b> {LABEL_TEXT[toast.label]}
-          </div>
-        )}
+
       </main>
 
       <aside className="side side-right" aria-label="Información">
@@ -410,6 +364,7 @@ export default function CitizenApp() {
         <LocationCard
           risk={simulated ? realRisk : risk}
           demonstrationRisk={risk}
+          mapControlHost={mapControlHost}
           mapWarningHost={mapWarningHost}
           onDemonstrateRain={() => {
             setRainInput('80')
@@ -502,11 +457,7 @@ export default function CitizenApp() {
 
         <section className="card" id="reportes">
           <h2>Reportes recientes</h2>
-          <button type="button" className="button" aria-pressed={soundEnabled} onClick={() => void toggleSound()}>
-            {soundEnabled ? 'Silenciar alertas' : 'Activar sonido de alertas'}
-          </button>
-          {soundError && <p className="muted small" role="status">{soundError}</p>}
-          <button type="button" className="open-alert-feed" onClick={() => setAlertsOpen(true)}>Ver alertas en tarjetas ↕</button>
+          <button type="button" className="open-alert-feed" onClick={openAlerts}>Abrir centro de alertas</button>
           {recent.length > 0 ? (
             <ul className="report-list">
               {recent.map((r) => (

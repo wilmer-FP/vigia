@@ -35,19 +35,23 @@ Generar cada token con `openssl rand -hex 32`; pegar cada resultado únicamente 
 No ejecutar `docker compose config` para compartir su salida: puede mostrar secretos.
 Para validar sin mostrarlos, usar `docker compose config --quiet`.
 
-## Copiar el modelo entrenado
+## Descargar el modelo entrenado
 
-El encoder ONNX no está versionado y no se descarga durante el arranque. Copiar el
-mismo que usa Telegram desde el equipo local al VPS. Ejemplo en PowerShell local:
+El encoder ONNX está versionado con Git LFS. Instalar Git LFS en el VPS y ejecutar
+desde la raíz del repositorio:
 
-```powershell
-scp "C:\Users\andre\Music\vigia\data\models\photo\clip_image_encoder.onnx" usuario@IP_DEL_VPS:/ruta/vigia/data/models/photo/clip_image_encoder.onnx
+```bash
+git lfs install
+git lfs pull
+git lfs fsck
+ls -lh data/models/photo/clip_image_encoder.onnx
 ```
 
-Los archivos pequeños `event_head.json`, `meta.json` y `text_embeddings.npz` sí
-vienen del repositorio y deben pertenecer al mismo modelo. No sustituirlos por pesos
-de otro modelo. Si no dispones del ONNX, seguir primero la sección del README para
-exportar el modelo fotográfico en un entorno de preparación.
+El ONNX ocupa unos 352 MB. Un archivo de unos pocos bytes es solo el puntero LFS:
+no sirve para inferencia. No se descarga el encoder durante el arranque del contenedor.
+`event_head.json`, `meta.json` y `text_embeddings.npz` también vienen del repositorio
+y deben conservarse junto al encoder. Para regenerarlo, consultar el README.
+
 El arranque comprueba la presencia del encoder, las cuatro clases entrenadas, los
 tokens y los permisos de escritura. El encoder se monta de solo lectura.
 
@@ -120,6 +124,7 @@ los volúmenes de Caddy al actualizar.
 
 ```bash
 git pull --ff-only
+git lfs pull
 docker compose build api
 docker compose up -d api caddy
 # Si utilizas Telegram, recrearlo también con la nueva imagen:

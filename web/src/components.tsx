@@ -13,7 +13,7 @@ const SITE_LINKS: { page: SitePage | null; href: string; text: string; icon: UiI
 ]
 
 /** Top bar of the public pages: the home page and the full map. */
-export function SiteHeader({ current, onAlerts, alertsOpen = false }: { current: SitePage; onAlerts?: () => void; alertsOpen?: boolean }) {
+export function SiteHeader({ current, onAlerts, alertsOpen = false, unread = 0 }: { current: SitePage; onAlerts?: () => void; alertsOpen?: boolean; unread?: number }) {
   return (
     <header className="topbar">
       <a className="brand" href="/">
@@ -27,8 +27,9 @@ export function SiteHeader({ current, onAlerts, alertsOpen = false }: { current:
         <ThemeToggle />
         {SITE_LINKS.map((link) => link.icon === 'bell' && onAlerts ? (
           <button key={link.href} type="button" className="nav-alerts" onClick={onAlerts}
-            aria-label="Alertas" aria-haspopup="dialog" aria-expanded={alertsOpen} aria-controls="map-alerts">
+            aria-label="Alertas" aria-haspopup="dialog" aria-expanded={alertsOpen} aria-controls="map-alerts" aria-describedby={unread ? 'alerts-unread-count' : undefined}>
             <UiIcon name="bell" size={18} /><span className="nav-text">Alertas</span>
+            {unread > 0 && <><span className="notification-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span><span className="notification-sr" id="alerts-unread-count">{unread} notificaciones sin leer</span></>}
           </button>
         ) : (
           <a
