@@ -1,3 +1,4 @@
+import { GeoChat } from '../GeoChat'
 import { useEffect, useMemo, useState } from 'react'
 import {
   fetchBarrios,
@@ -13,7 +14,7 @@ import {
   type RiskResponse,
   type Scenario,
 } from '../api'
-import { LevelChip, RainGauge, SiteHeader, WebReportForm } from '../components'
+import { LevelChip, RainGauge, SiteHeader } from '../components'
 import { EventIcon, UiIcon } from '../icons'
 import { EVENT_HINT, EVENT_LABELS, EVENT_PLURAL, LEVEL_TEXT } from '../labels'
 import { RiskMap } from '../RiskMap'
@@ -306,7 +307,7 @@ const REPORT_STEPS = [
     image: '/brand/report-analysis.png' },
 ]
 
-function ReportSection({ config, barrios }: { config: AppConfig | null; barrios: Barrios | null }) {
+function ReportSection({ config }: { config: AppConfig | null }) {
   return (
     <Reveal className="card report-section" id="reportar" aria-labelledby="report-title">
       <header className="report-heading">
@@ -331,12 +332,6 @@ function ReportSection({ config, barrios }: { config: AppConfig | null; barrios:
               <a className="button primary" href={config.bot_url} target="_blank" rel="noreferrer">
                 <UiIcon name="send" size={18} />Reportar por Telegram
               </a>
-            )}
-            {config?.web_reports_enabled && barrios && (
-              <details className="web-report">
-                <summary><UiIcon name="upload" size={18} />Enviar una foto desde aquí</summary>
-                <WebReportForm barrios={barrios} />
-              </details>
             )}
           </div>
         </div>
@@ -373,6 +368,7 @@ export default function HomeApp() {
   return (
     <div className="home">
       <SiteHeader current="inicio" />
+      <GeoChat config={config} barrios={barrios} />
       <main className="home-main">
         <Hero
           config={config}
@@ -417,7 +413,7 @@ export default function HomeApp() {
 
         <InfoCards config={config} risk={risk} barrioNames={barrioNames} />
 
-        <ReportSection config={config} barrios={barrios} />
+        <ReportSection config={config} />
       </main>
       <footer className="home-footer muted small">
         Nivel de riesgo relativo, no un pronóstico de un evento concreto. Cuadrícula de 100 m; los

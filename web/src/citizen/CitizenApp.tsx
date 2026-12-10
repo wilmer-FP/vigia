@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { GeoChat } from '../GeoChat'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   fetchBarrios,
   fetchConfig,
@@ -14,7 +15,7 @@ import {
   type RiskResponse,
   type Scenario,
 } from '../api'
-import { BotPoster, LevelChip, RainGauge, ResultChip, SiteHeader, WebReportForm } from '../components'
+import { BotPoster, LevelChip, RainGauge, ResultChip, SiteHeader } from '../components'
 import { AlertsDrawer } from '../AlertsDrawer'
 import { EventIcon } from '../icons'
 import {
@@ -51,6 +52,7 @@ function sameScenario(a: Scenario, b: Scenario): boolean {
 
 export default function CitizenApp() {
   const [alertsOpen, setAlertsOpen] = useState(() => ['#alertas', '#reportes'].includes(window.location.hash))
+  const focusedRequested = useRef(false)
   const [config, setConfig] = useState<AppConfig | null>(null)
   const [barrios, setBarrios] = useState<Barrios | null>(null)
   const [scenario, setScenario] = useState<Scenario>(REAL_FORECAST)
@@ -100,6 +102,14 @@ export default function CitizenApp() {
         if (next.map((r) => r.id).join() === list.map((r) => r.id).join()) return
         list = next
         setReports(next)
+        const requestedId = Number(new URLSearchParams(window.location.search).get('reporte'))
+        const requested = next.find(r => r.id === requestedId)
+        if (requested && !focusedRequested.current) {
+          focusedRequested.current = true
+          setSelectedCellId(requested.cell_id)
+          setFocus({ cellId: requested.cell_id, nonce: Date.now() })
+          setVisibleEvents(new Set(EVENT_LABELS))
+        }
         setReportsVersion((v) => v + 1)
         if (!first && !resync && data.reports.length > 0) setToast(data.reports[data.reports.length - 1])
       } catch {
@@ -193,6 +203,7 @@ export default function CitizenApp() {
   return (
     <div className="citizen">
       <SiteHeader current="mapa" onAlerts={() => setAlertsOpen(true)} alertsOpen={alertsOpen} />
+      <GeoChat config={config} barrios={barrios} />
       <AlertsDrawer open={alertsOpen} onClose={closeAlerts} reports={reports} onShowMap={showOnMap} />
 
       <aside className="side side-left" aria-label="Filtros del mapa">
@@ -409,12 +420,6 @@ export default function CitizenApp() {
             <a className="button primary" href={config.bot_url} target="_blank" rel="noreferrer">
               Reportar por Telegram (@{config.bot_username})
             </a>
-          )}
-          {config?.web_reports_enabled && barrios && (
-            <details>
-              <summary>Enviar una foto desde aquí</summary>
-              <WebReportForm barrios={barrios} />
-            </details>
           )}
           <p className="muted small">
             Una inteligencia artificial revisa cada foto; solo los reportes confiables aparecen en el

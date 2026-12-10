@@ -310,3 +310,17 @@ Es importante tener en cuenta algunas limitaciones de las fuentes utilizadas y d
 El código se distribuye bajo la licencia [MIT](LICENSE).
 
 Los datos y modelos de terceros mantienen sus propias licencias, que se encuentran especificadas en el apartado de fuentes de datos.
+
+## Chat web y despliegue en VPS
+
+Inicio y el mapa incluyen «Hablar con GeoAlertaBot»: foto, barrio o ubicación y la
+misma respuesta del clasificador que usa Telegram. El texto libre no se envía a un
+modelo conversacional: el chat guía al usuario a enviar una foto. El análisis se
+realiza en `/api/reports`, con límites de tamaño, validación y control de solicitudes.
+
+Para permitir reportes web junto al token del bot, configurar explícitamente
+`VIGIA_WEB_REPORTS_ENABLED=true` y reiniciar la API. El token permanece en el servidor.
+El historial del chat solo se conserva mientras la página está abierta.
+
+La guía [deploy/VPS.md](deploy/VPS.md) incluye Docker Compose, HTTPS, instalación del
+encoder ONNX, almacenamiento persistente, Telegram opcional, respaldos y actualizaciones.

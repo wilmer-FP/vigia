@@ -1,0 +1,124 @@
+/* Shared phone layouts. Loaded last on public and administration pages. */
+.topbar > *, .card, .home-grid > *, .info-cards > *, .side, .admin-main { min-width: 0; }
+.report-form input, .report-form select { max-width: 100%; min-width: 0; }
+
+@media (max-width: 700px) {
+  html { scroll-padding-top: 150px; }
+  .home, .admin { min-height: 100svh; }
+  .topbar { flex-direction: column; align-items: stretch; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); }
+  .topbar .brand { align-self: flex-start; min-height: 40px; gap: 9px; }
+  .topbar .brand-mark { width: 54px; height: 38px; }
+  .topbar .brand b { font-size: 18px; }
+  .topbar .brand small { display: block; font-size: 10px; }
+  .topbar nav { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; }
+  .topbar nav a, .topbar nav .nav-alerts { flex-direction: column; gap: 3px; min-width: 48px; min-height: 48px; padding: 6px 9px; border-radius: 13px; line-height: 1.1; }
+  .topbar nav .nav-cta { padding: 6px 9px; }
+  .topbar nav .nav-text, .topbar nav .cta-text { display: inline; font-size: 10px; }
+  .topbar nav .theme-toggle { width: 44px; height: 44px; }
+  .home-main { padding: 12px; gap: 16px; }
+  .hero { padding: 24px 18px; border-radius: 22px; gap: 22px; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+  .hero h1 { font-size: clamp(29px, 8vw, 39px); max-width: 16ch; }
+  .hero-events { font-size: 16px; line-height: 1.5; }
+  .hero-lead { font-size: 14px; line-height: 1.7; }
+  .place-chip { max-width: 100%; font-size: 11px; line-height: 1.5; }
+  .place-chip .ui-icon { flex: none; }
+  .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hero-actions .button { padding: 12px 8px; min-height: 46px; font-size: 13px; }
+  .hero-status { width: 100%; max-width: none; padding: 16px; }
+  .hero-brand { width: 160px; }
+  .status-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .status-facts dd { font-size: 21px; }
+  .card { padding: 16px; }
+  .event-card { gap: 12px; padding: 16px; }
+  .event-card-icon { flex: none; }
+  .event-card-body { min-width: 0; }
+  .info-cards { grid-template-columns: minmax(0, 1fr); }
+  .info-card { padding: 18px; }
+  .telegram-info { min-height: 260px; }
+  .telegram-info > .muted { max-width: calc(100% - 85px); }
+  .chat-illustration { width: 105px; height: 155px; right: -4px; bottom: 65px; transform: none; }
+  .chat-cta { width: 100%; max-width: 100%; min-height: 44px; }
+  .home h2 { font-size: 18px; }
+  .card-head { gap: 10px; flex-wrap: wrap; }
+  .home-map-frame { height: 52svh; min-height: 300px; max-height: 480px; }
+  .home-footer { padding: 4px 16px 90px; font-size: 12px; overflow-wrap: anywhere; }
+  .report-section { padding: 18px; }
+  .report-heading { align-items: flex-start; gap: 10px; }
+  .report-heading h2 { font-size: 21px; }
+  .steps { grid-template-columns: minmax(0, 1fr); }
+  .report-actions .web-report { min-width: 0; width: 100%; }
+  .report-form label { min-width: 0; }
+  .report-form input, .report-form select, .login-card input, .admin input, .admin select, .admin textarea { font-size: 16px; }
+  .report-form input[type='file'] { width: 100%; font-size: 13px; }
+  .report-form input[type='file']::file-selector-button { padding: 10px; margin-right: 6px; }
+  .report-form button, .report-actions summary { min-height: 44px; }
+  .emergency { flex-wrap: wrap; font-size: 13px; }
+  .alert-feed { height: clamp(280px, 60svh, 440px); }
+  .alert-feed-controls button { width: 44px; height: 44px; }
+  .alerts-drawer { width: 100%; border: 0; }
+  .alerts-drawer-content { padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); }
+  .alerts-drawer-header button { min-width: 44px; min-height: 44px; }
+  .citizen { min-height: 100svh; }
+  .citizen .topbar { position: sticky; top: 0; z-index: 2000; }
+  .citizen .map-wrap { height: 56svh; min-height: 320px; max-height: 580px; flex: none; }
+  .side { padding: 12px; }
+  .side-right { padding-bottom: 95px; }
+  .barrio-list li { flex-wrap: wrap; gap: 4px 8px; }
+  .weather-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .level-row { gap: 10px; }
+  .level-row .gauge { width: 100px; flex: none; }
+  .event-filter { min-height: 80px; min-width: 0; }
+  .leaflet-touch .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
+  .bot-card { width: 86px; bottom: 24px; }
+  .bot-card span { font-size: 10px; }
+  .leaflet-popup-content { max-width: calc(100vw - 95px); }
+  .toast { width: calc(100% - 24px); max-width: 420px; white-space: normal; font-size: 12px; }
+  .sidebar { padding: 12px; }
+  .sidebar-brand { min-width: 0; }
+  .sidebar-nav a, .sidebar-user button { min-height: 44px; }
+  .admin-main { padding: 12px; }
+  .table-wrap { max-width: 100%; overflow-x: auto; }
+  .login { padding: 16px; min-height: 100svh; }
+  .login-card { width: 100%; max-width: 420px; padding: 24px 20px; }
+  .login-card h1 { font-size: 23px; }
+  .login-card > .theme-toggle { width: 44px; height: 44px; top: 10px; right: 10px; }
+  .login-card button[type='submit'] { min-height: 46px; }
+  .detail-head, .note-meta { flex-wrap: wrap; }
+}
+
+@media (max-width: 360px) {
+  .hero-actions { grid-template-columns: 1fr; }
+  .topbar nav a, .topbar nav .nav-alerts { min-width: 44px; padding-inline: 6px; }
+  .rain-figures { grid-template-columns: minmax(0, 1fr); }
+  .sidebar-brand .brand-mark { width: 46px; }
+  .sidebar-brand b { font-size: 15px; }
+}
+
+/* The visual viewport shrinks when a phone keyboard opens. */
+@media (max-width: 700px), (max-width: 960px) and (max-height: 500px) {
+  .geo-chat { inset: var(--chat-viewport-top, 0px) 0 auto; width: 100%; max-width: 100%; height: var(--chat-viewport-height, 100dvh); max-height: var(--chat-viewport-height, 100dvh); border: 0; border-radius: 0; }
+  .chat-header { padding: max(10px, env(safe-area-inset-top)) 12px 10px; gap: 8px; }
+  .chat-header h2 { font-size: 16px; }
+  .chat-header button { width: 44px; height: 44px; }
+  .chat-header > div { min-width: 0; }
+  .chat-header p { font-size: 10px; }
+  .chat-avatar { width: 36px; height: 36px; border-radius: 12px; }
+  .chat-history { padding: 14px 10px; min-height: 0; }
+  .chat-bubble { max-width: calc(100% - 32px); padding: 12px; }
+  .chat-bubble p { font-size: 14px; line-height: 1.65; }
+  .chat-bottom { padding: 8px 10px max(10px, env(safe-area-inset-bottom)); max-height: 52%; }
+  .chat-composer { gap: 6px; }
+  .chat-composer button { width: 44px; height: 44px; }
+  .chat-composer > input:not([hidden]) { font-size: 16px; min-height: 46px; padding: 10px 12px; }
+  .chat-neighborhoods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chat-neighborhoods button, .chat-location, .chat-start, .chat-map-link { min-height: 44px; font-size: 12px; }
+  .chat-launcher { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 54px; height: 54px; padding: 0; }
+  .chat-launcher > span:not(.chat-launcher-dot) { display: none; }
+  .chat-launcher-dot { position: absolute; right: 8px; top: 8px; }
+}
+
+@media (max-height: 500px) and (max-width: 960px) {
+  .chat-date, .chat-footnote { display: none; }
+  .chat-header { padding-block: 6px; }
+  .chat-bottom { max-height: 58%; }
+}
