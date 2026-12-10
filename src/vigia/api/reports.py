@@ -229,3 +229,7 @@ class ReportStore:
         if row["photo"]:
             (self.photo_dir / row["photo"]).unlink(missing_ok=True)
         return True
+
+    def read_photo(self, report: Report) -> bytes | None:
+        path = self.photo_dir / report.photo
+        return path.read_bytes() if report.photo and path.is_file() else None

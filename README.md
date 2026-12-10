@@ -346,3 +346,9 @@ abierta para recibir avisos; no se usa push del sistema operativo. Los avisos pe
 recuperarse al volver a abrir, si los reportes siguen en la ventana de 72 horas.
 
 Pruebas de notificaciones: `cd web` y `node --experimental-strip-types --test tests/notifications.test.ts`.
+
+## Despliegue gratuito en Render y Supabase
+
+La guía [Render Free + Supabase](deploy/RENDER_SUPABASE.md) explica la web y API
+publicadas, la persistencia privada y el análisis con el modelo original en un computador local.
+El bot de Telegram permanece local. El despliegue existente en VPS sigue disponible.

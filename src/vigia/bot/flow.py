@@ -53,7 +53,7 @@ class HttpReportsApi:
         self,
         base_url: str,
         token: str | None,
-        timeout_s: float = 60.0,
+        timeout_s: float = 180.0,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         headers = {"X-Reports-Token": token} if token else {}

@@ -10,6 +10,7 @@ Optional settings, read from the environment or from a `.env` file in the projec
   in an `Authorization: Bearer <token>` header. Without it the admin API answers 503.
 """
 
+import asyncio
 import hmac
 import io
 import json
@@ -36,17 +37,17 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel, Field
 
+from vigia.api.cloud_store import PersistenceUnavailable, configured_store
 from vigia.api.forecast import ForecastProvider
 from vigia.api.reports import (
     MAX_NOTE_LENGTH,
     MIN_CONFIDENCE,
     Report,
-    ReportStore,
     Trust,
     compare,
 )
@@ -206,13 +207,25 @@ def create_app(
         ),
     )
     reports_dir = state_dir / "reports" if state_dir else data_dir / "reports"
-    store = ReportStore(reports_dir / "reports.sqlite3", reports_dir / "photos")
+    store = configured_store(reports_dir)
+
+    @app.exception_handler(PersistenceUnavailable)
+    async def storage_unavailable(request: Request, error: PersistenceUnavailable) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": str(error)})
+
     scenario_state = ScenarioState()
     web_limiter = RateLimiter(WEB_UPLOADS_PER_MINUTE, 60.0)
     admin_failures = RateLimiter(ADMIN_FAILURES_PER_MINUTE, 60.0)
     photo_model: dict[str, ImageClassifier | None] = {"model": classifier}
 
     def get_classifier() -> ImageClassifier:
+        if photo_model["model"] is None and os.environ.get("VIGIA_PHOTO_BACKEND") == "local_queue":
+            from vigia.api.cloud_store import SupabaseReportStore
+            from vigia.photo.queued import QueuedPhotoClassifier
+
+            if not isinstance(store, SupabaseReportStore):
+                raise HTTPException(status_code=503, detail="La cola de fotos necesita Supabase")
+            photo_model["model"] = QueuedPhotoClassifier(store)
         if photo_model["model"] is None:
             from vigia.photo.classifier import PhotoClassifier
 
@@ -281,7 +294,19 @@ def create_app(
         except RuntimeError as error:
             raise HTTPException(status_code=503, detail=str(error)) from error
 
-    @app.post("/api/reports", status_code=201)
+    upload_lock = asyncio.Lock()
+
+    async def reserve_upload():
+        # On the free instance, bound decoded image memory and queue pressure.
+        if os.environ.get("VIGIA_PHOTO_BACKEND") != "local_queue":
+            yield
+            return
+        if upload_lock.locked():
+            raise HTTPException(status_code=429, detail="Analizando otra foto; espera un momento")
+        async with upload_lock:
+            yield
+
+    @app.post("/api/reports", status_code=201, dependencies=[Depends(reserve_upload)])
     async def create_report(
         request: Request,
         photo: Annotated[UploadFile, File()],
@@ -309,7 +334,7 @@ def create_app(
         except (InvalidImageError, OutsideDemoAreaError) as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
 
-        classification = get_classifier().classify_image(image)
+        classification = await asyncio.to_thread(get_classifier().classify_image, image)
         scenario = scenario_state.get()
         try:
             predicted = risk_service.predicted_level(cell_id, scenario)
@@ -345,14 +370,11 @@ def create_app(
     def barrio_name(report: Report) -> str:
         return str(risk_service.barrio_names.get(report.barrio_id, report.barrio_id))
 
-    def photo_response(report: Report | None) -> FileResponse:
-        if report is None or not report.photo or not (store.photo_dir / report.photo).exists():
+    def photo_response(report: Report | None) -> Response:
+        data = store.read_photo(report) if report is not None and report.photo else None
+        if data is None:
             raise HTTPException(status_code=404, detail="Reporte no encontrado")
-        return FileResponse(
-            store.photo_dir / report.photo,
-            media_type="image/jpeg",
-            headers={"Cache-Control": "no-store"},
-        )
+        return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
     @app.get("/api/reports")
     def list_reports(since_id: int = Query(0, ge=0)) -> dict[str, Any]:
@@ -364,7 +386,7 @@ def create_app(
         }
 
     @app.get("/api/reports/{report_id}/photo")
-    def report_photo(report_id: int) -> FileResponse:
+    def report_photo(report_id: int) -> Response:
         report = store.get(report_id)
         return photo_response(report if report is not None and report.reliable else None)
 
@@ -416,7 +438,7 @@ def create_app(
         }
 
     @admin.get("/reports/{report_id}/photo")
-    def admin_report_photo(report_id: int) -> FileResponse:
+    def admin_report_photo(report_id: int) -> Response:
         return photo_response(store.get(report_id))
 
     @admin.put("/reports/{report_id}/note")
