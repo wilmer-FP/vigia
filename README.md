@@ -206,13 +206,22 @@ vigia-bot
 
 El mapa muestra un código QR que permite acceder al bot.
 
-Si Telegram no está disponible, el mapa también incluye un formulario para subir fotografías directamente desde la página. Este formulario se oculta cuando está configurada la variable `VIGIA_REPORTS_TOKEN`.
+La página también incluye el chat de GeoAlertaBot para enviar fotos y elegir barrio o ubicación. Para permitir el canal web junto al token del bot, configurar explícitamente `VIGIA_WEB_REPORTS_ENABLED=true`; el token permanece en el servidor.
 
 ### Archivos del modelo de fotografías
 
 La carpeta `data/models/photo/` contiene las representaciones de los textos utilizados por CLIP, el clasificador de 4 clases (`event_head.json`) y sus reportes.
 
-El codificador de imágenes ONNX, que ocupa aproximadamente 350 MB, no está incluido en el repositorio. Para generarlo y volver a entrenar el clasificador:
+El codificador de imágenes ONNX (aproximadamente 352 MB) está incluido mediante **Git LFS**, junto a los pesos y reportes de los modelos en `data/models/`. Instalar Git LFS antes de clonar y descargar los pesos reales:
+
+```bash
+git lfs install
+git lfs pull
+git lfs ls-files
+```
+
+El archivo ONNX debe pesar aproximadamente 352 MB, no unos pocos bytes de un puntero LFS.
+Para regenerarlo y volver a entrenar el clasificador:
 
 ```bash
 pip install -e ".[photo-export]"
@@ -312,3 +321,27 @@ Es importante tener en cuenta algunas limitaciones de las fuentes utilizadas y d
 El código se distribuye bajo la licencia [MIT](LICENSE).
 
 Los datos y modelos de terceros mantienen sus propias licencias, que se encuentran especificadas en el apartado de fuentes de datos.
+
+## Chat web y despliegue en VPS
+
+Inicio y el mapa incluyen «Hablar con GeoAlertaBot»: foto, barrio o ubicación y la
+misma respuesta del clasificador que usa Telegram. El texto libre no se envía a un
+modelo conversacional: el chat guía al usuario a enviar una foto. El análisis se
+realiza en `/api/reports`, con límites de tamaño, validación y control de solicitudes.
+
+Para permitir reportes web junto al token del bot, configurar explícitamente
+`VIGIA_WEB_REPORTS_ENABLED=true` y reiniciar la API. El token permanece en el servidor.
+El historial del chat solo se conserva mientras la página está abierta.
+
+La guía [deploy/VPS.md](deploy/VPS.md) incluye Docker Compose, HTTPS, instalación del
+encoder ONNX, almacenamiento persistente, Telegram opcional, respaldos y actualizaciones.
+
+### Centro de alertas
+
+Inicio y mapa incluyen controles de sonido y avisos emergentes en Alertas, contador de
+notificaciones sin leer e historial local de hasta 100 avisos durante 72 horas. El
+sonido requiere activación en cada visita y la página debe permanecer abierta para
+recibir avisos; no se usa push del sistema operativo. Los avisos pendientes pueden
+recuperarse al volver a abrir, si los reportes siguen en la ventana de 72 horas.
+
+Pruebas de notificaciones: `cd web` y `node --experimental-strip-types --test tests/notifications.test.ts`.

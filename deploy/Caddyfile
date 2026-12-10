@@ -1,0 +1,20 @@
+{
+    email {$ACME_EMAIL}
+}
+{$DOMAIN} {
+    encode zstd gzip
+    request_body {
+        max_size 9MiB
+    }
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+        X-Frame-Options DENY
+    }
+    reverse_proxy api:8000 {
+        transport http {
+            response_header_timeout 150s
+        }
+    }
+}

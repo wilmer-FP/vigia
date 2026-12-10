@@ -139,14 +139,25 @@ export async function fetchScenario(signal?: AbortSignal): Promise<Scenario> {
 export const fetchReports = (sinceId: number, signal?: AbortSignal) =>
   getJson<{ reports: Report[]; latest_id: number }>(`/api/reports?since_id=${sinceId}`, signal)
 
-export async function postReport(photo: File, barrioId: string): Promise<{ message: string }> {
+export interface ReportReply { message: string; report: Report }
+
+export async function postReport(photo: File, barrioId: string, location?: { lat: number; lon: number }): Promise<ReportReply> {
   const form = new FormData()
   form.set('photo', photo)
-  form.set('barrio_id', barrioId)
-  const response = await fetch('/api/reports', { method: 'POST', body: form })
-  const body = (await response.json()) as { message?: string; detail?: string }
-  if (!response.ok) throw new Error(body.detail ?? `Error ${response.status}`)
-  return { message: body.message ?? '' }
+  if (location) {
+    form.set('lat', String(location.lat))
+    form.set('lon', String(location.lon))
+  } else form.set('barrio_id', barrioId)
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), 120000)
+  try {
+    const response = await fetch('/api/reports', { method: 'POST', body: form, signal: controller.signal })
+    if (!response.ok) {
+      const body = await response.json().catch(() => null) as { detail?: unknown } | null
+      throw new Error(typeof body?.detail === 'string' ? body.detail : 'No se pudo enviar el reporte. Intenta de nuevo.')
+    }
+    return await response.json() as ReportReply
+  } finally { window.clearTimeout(timeout) }
 }
 
 export interface AdminReport extends Report {

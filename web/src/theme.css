@@ -101,8 +101,8 @@ input, select, textarea { background: var(--paper); color: var(--ink); }
 .result-reportado { background: var(--soft-orange); color: var(--danger-text); }
 .result-sin_evento, .result-dudosa { color: var(--muted); }
 .result-confirmado { background: var(--brand-soft); color: var(--brand-dark); }
-.brand .brand-mark { background: #fff; border-radius: 12px; }
-.hero-status .hero-brand { background: #fff; border-radius: 14px; }
+.brand .brand-mark { background: transparent; border-radius: 12px; }
+.hero-status .hero-brand { background: transparent; border-radius: 14px; }
 .button.ghost { background: var(--paper); color: var(--ink); border-color: var(--rule); }
 .hero-status { background: var(--glass); border: 1px solid var(--rule); }
 .hero-status h2 { font-size: 16px; }
@@ -113,8 +113,8 @@ input, select, textarea { background: var(--paper); color: var(--ink); }
 .sidebar > .theme-toggle { align-self: flex-end; }
 .login-card { position: relative; padding: 30px; border-radius: 24px; }
 .login-card > .theme-toggle { position: absolute; top: 14px; right: 14px; }
-.login-card > .brand-mark { background: #fff; border-radius: 18px; }
-.sidebar-brand .brand-mark { background: #fff; border-radius: 10px; }
+.login-card > .brand-mark { background: transparent; border-radius: 18px; }
+.sidebar-brand .brand-mark { background: transparent; border-radius: 10px; }
 .detail-photo { background: var(--light); }
 .trust-sospechoso, .suspicion { background: var(--soft-yellow); color: var(--risk-medium-text); }
 .stat-icon-blue { background: var(--soft-blue); color: var(--flood); }
@@ -162,3 +162,6 @@ input, select, textarea { background: var(--paper); color: var(--ink); }
 .dot-bajo { background: var(--risk-low-bg); color: var(--risk-low-text); }
 .dot-medio { background: var(--risk-medium-bg); color: var(--risk-medium-text); }
 .dot-alto { background: var(--risk-high-bg); color: var(--risk-high-text); }
+
+.hero-actions { margin-top: 20px; }
+:root[data-theme="dark"] .brand-mark, :root[data-theme="dark"] .hero-brand { filter: drop-shadow(0 0 1px #ffffffb3); }

@@ -4,7 +4,7 @@ Run: uvicorn vigia.api.app:create_app --factory --reload
 
 Optional settings, read from the environment or from a `.env` file in the project root:
 - VIGIA_REPORTS_TOKEN: if set, POST /api/reports requires it in the X-Reports-Token header
-  (the bot sends it); the web upload form is then disabled.
+  (the bot sends it); web uploads need VIGIA_WEB_REPORTS_ENABLED=true in this mode.
 - VIGIA_BOT_USERNAME: the Telegram bot's username, used for the QR code on the map.
 - VIGIA_ADMIN_TOKEN: enables the administrator panel (/admin/); its API requires the token
   in an `Authorization: Bearer <token>` header. Without it the admin API answers 503.
@@ -87,6 +87,7 @@ class Settings:
     reports_token: str | None
     bot_username: str | None
     admin_token: str | None = None
+    web_reports_enabled: bool = False
 
     def __post_init__(self) -> None:
         if self.admin_token is not None and len(self.admin_token) < MIN_ADMIN_TOKEN_LENGTH:
@@ -101,6 +102,8 @@ class Settings:
             reports_token=os.environ.get("VIGIA_REPORTS_TOKEN") or None,
             bot_username=(os.environ.get("VIGIA_BOT_USERNAME") or "").lstrip("@") or None,
             admin_token=os.environ.get("VIGIA_ADMIN_TOKEN") or None,
+            web_reports_enabled=os.environ.get("VIGIA_WEB_REPORTS_ENABLED", "").lower()
+            in {"1", "true", "yes"},
         )
 
 
@@ -190,13 +193,20 @@ def create_app(
         allow_headers=["*"],
     )
     config = settings or Settings.from_env()
+    state_dir = Path(os.environ["VIGIA_STATE_DIR"]) if os.environ.get("VIGIA_STATE_DIR") else None
     risk_service = service or RiskService(
         data_dir,
         ForecastProvider(
-            *PAMPLONA_RAIN_POINT, snapshot_path=data_dir / "demo" / "forecast_snapshot.json"
+            *PAMPLONA_RAIN_POINT,
+            snapshot_path=(
+                state_dir / "forecast_snapshot.json"
+                if state_dir
+                else data_dir / "demo" / "forecast_snapshot.json"
+            ),
         ),
     )
-    store = ReportStore(data_dir / "reports" / "reports.sqlite3", data_dir / "reports" / "photos")
+    reports_dir = state_dir / "reports" if state_dir else data_dir / "reports"
+    store = ReportStore(reports_dir / "reports.sqlite3", reports_dir / "photos")
     scenario_state = ScenarioState()
     web_limiter = RateLimiter(WEB_UPLOADS_PER_MINUTE, 60.0)
     admin_failures = RateLimiter(ADMIN_FAILURES_PER_MINUTE, 60.0)
@@ -226,7 +236,7 @@ def create_app(
         return {
             "bot_username": config.bot_username,
             "bot_url": f"https://t.me/{config.bot_username}" if config.bot_username else None,
-            "web_reports_enabled": config.reports_token is None,
+            "web_reports_enabled": config.reports_token is None or config.web_reports_enabled,
             "min_confidence": MIN_CONFIDENCE,
         }
 
@@ -280,13 +290,13 @@ def create_app(
         lon: Annotated[float | None, Form(ge=-180, le=180)] = None,
         x_reports_token: Annotated[str | None, Header()] = None,
     ) -> dict[str, Any]:
-        if config.reports_token is not None:
-            if x_reports_token is None or not hmac.compare_digest(
-                x_reports_token, config.reports_token
-            ):
+        if config.reports_token is not None and x_reports_token is not None:
+            if not hmac.compare_digest(x_reports_token, config.reports_token):
                 raise HTTPException(status_code=401, detail="Token de reportes inválido")
             source = "telegram"
         else:
+            if config.reports_token is not None and not config.web_reports_enabled:
+                raise HTTPException(status_code=401, detail="Token de reportes inválido")
             client = request.client.host if request.client else "unknown"
             if not web_limiter.allow(client):
                 raise HTTPException(status_code=429, detail="Demasiados reportes; espera un minuto")

@@ -1,3 +1,4 @@
+import { LocateFixed, LoaderCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Position } from 'geojson'
@@ -43,6 +44,7 @@ function loadLastPosition(): MapPosition | null {
 interface Props {
   risk: RiskResponse | null
   demonstrationRisk: RiskResponse | null
+  mapControlHost: HTMLDivElement | null
   mapWarningHost: HTMLDivElement | null
   onDemonstrateRain: () => void
   onPosition: (position: MapPosition | null) => void
@@ -51,7 +53,7 @@ interface Props {
 }
 
 export function LocationCard({
-  risk, demonstrationRisk, mapWarningHost, onDemonstrateRain, onPosition, onCenter, onTracking,
+  risk, demonstrationRisk, mapControlHost, mapWarningHost, onDemonstrateRain, onPosition, onCenter, onTracking,
 }: Props) {
   const [enabled, setEnabled] = useState(false)
   const [remember, setRemember] = useState(false)
@@ -221,11 +223,24 @@ export function LocationCard({
 
   return (
     <section className="card location-card">
+      {mapControlHost && createPortal(
+        <div className="map-locate-widget" onPointerDown={event => event.stopPropagation()}
+          onDoubleClick={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}>
+          <button type="button" className={`map-locate-button${enabled && position && !demo && !error ? ' is-located' : ''}`}
+            aria-label={enabled && position && !demo && !error ? 'Centrar en mi ubicación' : 'Mostrar mi ubicación'}
+            title={enabled && !position && !error ? 'Buscando tu ubicación…' : 'Centrar el mapa en mi ubicación'}
+            aria-busy={enabled && !position && !error} disabled={enabled && !position && !error}
+            aria-describedby={error ? 'map-location-error' : undefined}
+            onClick={event => { event.stopPropagation(); locate() }}>
+            {enabled && !position && !error ? <LoaderCircle className="map-location-spinner" size={23} aria-hidden="true" /> : <LocateFixed size={23} aria-hidden="true" />}
+          </button>
+          {enabled && !position && !error && <span className="map-location-caption" role="status">Buscando ubicación…</span>}
+          {error && <span className="map-location-caption map-location-error" id="map-location-error" role="status">{error}</span>}
+        </div>, mapControlHost,
+      )}
       <h2>Mi ubicación</h2>
-      <div className="location-actions">
-        <button className="button primary" type="button" onClick={locate}>Mostrar mi ubicación</button>
-        {enabled && <button className="button" type="button" onClick={stop}>Detener ubicación</button>}
-      </div>
+      <p className="muted small">Usa el botón de ubicación sobre el mapa para centrarte.</p>
+      {enabled && <div className="location-actions"><button className="button" type="button" onClick={stop}>Detener ubicación</button></div>}
       <details className="location-demo">
         <summary>Simular ubicación</summary>
         <p className="muted small">Prueba el aviso y el checkpoint con una cuadra del mapa. El punto es ficticio y el checkpoint de prueba se guarda solo en esta pestaña.</p>

@@ -124,7 +124,10 @@ export function RiskMap({
     L.control.layers({ Satélite: satellite, Calles: streets }, {}, { position: 'topright' }).addTo(map)
     reportLayerRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
+    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }))
+    observer.observe(containerRef.current!)
     return () => {
+      observer.disconnect()
       map.remove()
       mapRef.current = null
     }

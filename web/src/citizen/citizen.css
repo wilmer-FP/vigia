@@ -470,3 +470,16 @@
   margin: 0 auto;
   box-shadow: 0 4px 16px rgb(0 0 0 / .24);
 }
+
+/* Floating locate control, kept inside the map on desktop and phones. */
+.map-location-controls { position: absolute; right: 12px; bottom: 32px; z-index: 1000; }
+.map-locate-widget { position: relative; }
+.map-locate-button { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid var(--rule); border-radius: 50%; background: var(--paper); color: var(--ink); box-shadow: 0 2px 12px #0003; }
+.map-locate-button:hover { background: var(--brand-soft); }
+.map-locate-button.is-located { color: #1976d2; }
+.map-locate-button[aria-busy='true'] { opacity: 1; color: var(--brand-dark); }
+.map-location-caption { position: absolute; right: 58px; bottom: 0; width: max-content; max-width: min(260px, calc(100vw - 95px)); padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); color: var(--ink); font-size: 12px; line-height: 1.5; box-shadow: 0 2px 12px #0002; }
+.map-location-error { border-color: var(--danger-text); color: var(--danger-text); }
+.map-location-spinner { animation: locate-spin 1s linear infinite; }
+@keyframes locate-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .map-location-spinner { animation: none; } }

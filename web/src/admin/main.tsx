@@ -6,6 +6,7 @@ import './admin.css'
 import AdminApp from './AdminApp.tsx'
 
 import '../theme.css'
+import '../responsive.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')

@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { postReport, type Barrios, type Level, type Report } from './api'
+import { useEffect, useState } from 'react'
+import { type Level, type Report } from './api'
 import { BrandMark, UiIcon, type UiIconName } from './icons'
 import { LEVEL_TEXT, RESULT_TEXT } from './labels'
 import { ThemeToggle } from './ThemeToggle'
@@ -13,7 +13,7 @@ const SITE_LINKS: { page: SitePage | null; href: string; text: string; icon: UiI
 ]
 
 /** Top bar of the public pages: the home page and the full map. */
-export function SiteHeader({ current, onAlerts, alertsOpen = false }: { current: SitePage; onAlerts?: () => void; alertsOpen?: boolean }) {
+export function SiteHeader({ current, onAlerts, alertsOpen = false, unread = 0 }: { current: SitePage; onAlerts?: () => void; alertsOpen?: boolean; unread?: number }) {
   return (
     <header className="topbar">
       <a className="brand" href="/">
@@ -27,8 +27,9 @@ export function SiteHeader({ current, onAlerts, alertsOpen = false }: { current:
         <ThemeToggle />
         {SITE_LINKS.map((link) => link.icon === 'bell' && onAlerts ? (
           <button key={link.href} type="button" className="nav-alerts" onClick={onAlerts}
-            aria-label="Alertas" aria-haspopup="dialog" aria-expanded={alertsOpen} aria-controls="map-alerts">
+            aria-label="Alertas" aria-haspopup="dialog" aria-expanded={alertsOpen} aria-controls="map-alerts" aria-describedby={unread ? 'alerts-unread-count' : undefined}>
             <UiIcon name="bell" size={18} /><span className="nav-text">Alertas</span>
+            {unread > 0 && <><span className="notification-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span><span className="notification-sr" id="alerts-unread-count">{unread} notificaciones sin leer</span></>}
           </button>
         ) : (
           <a
@@ -57,58 +58,6 @@ export function LevelChip({ level }: { level: Level }) {
 
 export function ResultChip({ result }: { result: Report['result'] }) {
   return <span className={`chip result-${result}`}>{RESULT_TEXT[result]}</span>
-}
-
-export function WebReportForm({ barrios }: { barrios: Barrios }) {
-  const [barrioId, setBarrioId] = useState(barrios.features[0]?.properties.barrio_id ?? '')
-  const [file, setFile] = useState<File | null>(null)
-  const [status, setStatus] = useState<string | null>(null)
-  const [sending, setSending] = useState(false)
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    if (!file) return
-    setSending(true)
-    setStatus('Analizando la foto...')
-    try {
-      setStatus((await postReport(file, barrioId)).message)
-    } catch (e: unknown) {
-      setStatus(e instanceof Error ? e.message : String(e))
-    } finally {
-      setSending(false)
-    }
-  }
-
-  return (
-    <form className="report-form" onSubmit={submit}>
-      <label>
-        Barrio
-        <select value={barrioId} onChange={(e) => setBarrioId(e.target.value)}>
-          {barrios.features.map((f) => (
-            <option key={f.properties.barrio_id} value={f.properties.barrio_id}>
-              {f.properties.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Foto
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-        />
-      </label>
-      <button type="submit" className="primary" disabled={!file || sending}>
-        Enviar reporte
-      </button>
-      {status && (
-        <p className="muted" role="status">
-          {status}
-        </p>
-      )}
-    </form>
-  )
 }
 
 export function BotPoster({ botUrl }: { botUrl: string }) {

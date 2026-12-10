@@ -1,0 +1,69 @@
+name: geoalertabot
+services:
+  api:
+    build: .
+    image: geoalertabot:local
+    restart: unless-stopped
+    init: true
+    environment:
+      VIGIA_ADMIN_TOKEN: ${VIGIA_ADMIN_TOKEN:?Configura VIGIA_ADMIN_TOKEN en .env}
+      VIGIA_REPORTS_TOKEN: ${VIGIA_REPORTS_TOKEN:?Configura VIGIA_REPORTS_TOKEN en .env}
+      VIGIA_WEB_REPORTS_ENABLED: "true"
+      VIGIA_BOT_USERNAME: ${VIGIA_BOT_USERNAME:-}
+      VIGIA_STATE_DIR: /var/lib/vigia
+      OMP_NUM_THREADS: "2"
+    volumes:
+      - ./runtime:/var/lib/vigia
+      - type: bind
+        source: ./data/models/photo/clip_image_encoder.onnx
+        target: /app/data/models/photo/clip_image_encoder.onnx
+        read_only: true
+        bind:
+          create_host_path: false
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 90s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Configura DOMAIN en .env}
+      ACME_EMAIL: ${ACME_EMAIL:?Configura ACME_EMAIL en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: {condition: service_healthy}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  telegram:
+    image: geoalertabot:local
+    profiles: [telegram]
+    restart: unless-stopped
+    init: true
+    command: ["python", "-m", "vigia.bot.telegram_bot"]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      VIGIA_REPORTS_TOKEN: ${VIGIA_REPORTS_TOKEN:?Configura VIGIA_REPORTS_TOKEN en .env}
+      VIGIA_API_URL: http://api:8000
+    depends_on:
+      api: {condition: service_healthy}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+volumes:
+  caddy_data:
+  caddy_config:

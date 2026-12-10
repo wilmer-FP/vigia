@@ -1,3 +1,7 @@
+import { useReportNotifications } from '../useReportNotifications'
+import { NotificationPopup } from '../NotificationPopup'
+import { AlertsDrawer } from '../AlertsDrawer'
+import { GeoChat } from '../GeoChat'
 import { useEffect, useMemo, useState } from 'react'
 import {
   fetchBarrios,
@@ -13,7 +17,7 @@ import {
   type RiskResponse,
   type Scenario,
 } from '../api'
-import { LevelChip, RainGauge, SiteHeader, WebReportForm } from '../components'
+import { LevelChip, RainGauge, SiteHeader } from '../components'
 import { EventIcon, UiIcon } from '../icons'
 import { EVENT_HINT, EVENT_LABELS, EVENT_PLURAL, LEVEL_TEXT } from '../labels'
 import { RiskMap } from '../RiskMap'
@@ -32,12 +36,8 @@ const TRIGGER_TEXT: Record<Level, string> = {
 
 function noop() {}
 
-function joinNames(names: string[]): string {
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : names.join('')
-}
-
 /** Public data shared by the sections of the home page, refreshed every few seconds. */
-function usePublicData() {
+function usePublicData(onReports: (reports: Report[]) => void) {
   const [config, setConfig] = useState<AppConfig | null>(null)
   const [barrios, setBarrios] = useState<Barrios | null>(null)
   const [scenario, setScenario] = useState<Scenario | null>(null)
@@ -64,6 +64,7 @@ function usePublicData() {
       try {
         const [list, shared] = await Promise.all([fetchReports(0), fetchScenario()])
         if (stopped) return
+        onReports(list.reports)
         setReports(list.reports)
         setScenario((current) =>
           current?.extraRainMm === shared.extraRainMm && current.monthRainMm === shared.monthRainMm
@@ -80,7 +81,7 @@ function usePublicData() {
       stopped = true
       clearInterval(timer)
     }
-  }, [])
+  }, [onReports])
 
   const reportCount = reports.length
   useEffect(() => {
@@ -104,12 +105,10 @@ function Hero({
   config,
   risk,
   reportCount,
-  barrioNames,
 }: {
   config: AppConfig | null
   risk: RiskResponse | null
   reportCount: number
-  barrioNames: string[]
 }) {
   const reportHref = config?.bot_url ?? '#reportar'
   return (
@@ -121,11 +120,6 @@ function Hero({
         </span>
         <h1 id="hero-title">Reporta y consulta riesgos ambientales</h1>
         <p className="hero-events">Derrumbes · Inundaciones · Incendios</p>
-        <p className="hero-lead">
-          Envía una foto de lo que está pasando. Una inteligencia artificial la revisa y el mapa de
-          riesgo de {barrioNames.length > 0 ? joinNames(barrioNames) : 'los barrios de ladera'} se
-          actualiza en segundos.
-        </p>
         <div className="hero-actions">
           <a
             className="button primary"
@@ -306,7 +300,7 @@ const REPORT_STEPS = [
     image: '/brand/report-analysis.png' },
 ]
 
-function ReportSection({ config, barrios }: { config: AppConfig | null; barrios: Barrios | null }) {
+function ReportSection({ config }: { config: AppConfig | null }) {
   return (
     <Reveal className="card report-section" id="reportar" aria-labelledby="report-title">
       <header className="report-heading">
@@ -332,12 +326,6 @@ function ReportSection({ config, barrios }: { config: AppConfig | null; barrios:
                 <UiIcon name="send" size={18} />Reportar por Telegram
               </a>
             )}
-            {config?.web_reports_enabled && barrios && (
-              <details className="web-report">
-                <summary><UiIcon name="upload" size={18} />Enviar una foto desde aquí</summary>
-                <WebReportForm barrios={barrios} />
-              </details>
-            )}
           </div>
         </div>
         {config?.bot_url && (
@@ -356,7 +344,10 @@ function ReportSection({ config, barrios }: { config: AppConfig | null; barrios:
 
 
 export default function HomeApp() {
-  const { config, barrios, risk, reports, error } = usePublicData()
+  const notifications = useReportNotifications()
+  const [alertsOpen, setAlertsOpen] = useState(false)
+  const { config, barrios, risk, reports, error } = usePublicData(notifications.receive)
+  function openAlerts() { notifications.markRead(); setAlertsOpen(true) }
 
   const counts = useMemo(() => {
     const result: Record<EventLabel, number> = { derrumbe: 0, inundacion: 0, incendio: 0 }
@@ -372,13 +363,16 @@ export default function HomeApp() {
 
   return (
     <div className="home">
-      <SiteHeader current="inicio" />
+      <SiteHeader current="inicio" onAlerts={openAlerts} alertsOpen={alertsOpen} unread={notifications.unread} />
+      <NotificationPopup notifications={notifications} onOpen={openAlerts} />
+      <AlertsDrawer notifications={notifications} open={alertsOpen} onClose={() => setAlertsOpen(false)} reports={reports}
+        onShowMap={report => { window.location.href = `/mapa/?reporte=${report.id}` }} />
+      <GeoChat config={config} barrios={barrios} />
       <main className="home-main">
         <Hero
           config={config}
           risk={risk}
           reportCount={eventReports.length}
-          barrioNames={Object.values(barrioNames)}
         />
 
         {error && (
@@ -417,7 +411,7 @@ export default function HomeApp() {
 
         <InfoCards config={config} risk={risk} barrioNames={barrioNames} />
 
-        <ReportSection config={config} barrios={barrios} />
+        <ReportSection config={config} />
       </main>
       <footer className="home-footer muted small">
         Nivel de riesgo relativo, no un pronóstico de un evento concreto. Cuadrícula de 100 m; los

@@ -564,3 +564,58 @@ def test_only_the_admin_changes_the_shared_scenario(client: TestClient) -> None:
     updated = client.put("/api/admin/scenario", json={"extra_rain_mm": 250}, headers=ADMIN)
     assert updated.json()["extra_rain_mm"] == 250
     assert client.get("/api/scenario").json()["extra_rain_mm"] == 250
+
+
+def test_web_and_telegram_share_classifier_with_explicit_opt_in(data_dir: Path) -> None:
+    classifier = FakeClassifier()
+    app = create_app(
+        service=RiskService(data_dir, FakeForecast(_series())),
+        data_dir=data_dir,
+        classifier=classifier,
+        settings=Settings(reports_token="secreto", bot_username="demo", web_reports_enabled=True),
+    )
+    client = TestClient(app)
+    assert client.get("/api/config").json()["web_reports_enabled"] is True
+    web = _post_report(client)
+    assert web.status_code == 201
+    assert web.json()["report"]["source"] == "web"
+    telegram = client.post(
+        "/api/reports",
+        files={"photo": ("foto.jpg", _jpeg(), "image/jpeg")},
+        data={"barrio_id": "santa-marta"},
+        headers={"X-Reports-Token": "secreto"},
+    )
+    assert telegram.status_code == 201
+    assert telegram.json()["message"] == web.json()["message"]
+    assert telegram.json()["report"]["source"] == "telegram"
+    # A supplied but invalid bot token must never fall back to public web access.
+    assert (
+        client.post(
+            "/api/reports",
+            files={"photo": ("foto.jpg", _jpeg(), "image/jpeg")},
+            data={"barrio_id": "santa-marta"},
+            headers={"X-Reports-Token": "incorrecto"},
+        ).status_code
+        == 401
+    )
+    # Bot requests do not consume the public IP quota; web requests still do.
+    assert [_post_report(client).status_code for _ in range(5)] == [201, 201, 201, 201, 429]
+
+
+def test_runtime_reports_use_persistent_directory(
+    data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = tmp_path / "state"
+    monkeypatch.setenv("VIGIA_STATE_DIR", str(state))
+    client, _ = _make_client(data_dir)
+    assert _post_report(client).status_code == 201
+    assert (state / "reports" / "reports.sqlite3").is_file()
+    assert list((state / "reports" / "photos").glob("*.jpg"))
+    assert not (data_dir / "reports").exists()
+
+
+def test_web_opt_in_env_does_not_change_secure_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VIGIA_WEB_REPORTS_ENABLED", "false")
+    assert Settings.from_env().web_reports_enabled is False
+    monkeypatch.setenv("VIGIA_WEB_REPORTS_ENABLED", "true")
+    assert Settings.from_env().web_reports_enabled is True

@@ -11,4 +11,6 @@ web/node_modules/
 web/dist/
 .env
 data/reports/
-data/models/photo/clip_image_encoder.onnx
+
+runtime/
+backups/
