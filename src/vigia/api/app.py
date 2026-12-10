@@ -71,6 +71,7 @@ LABEL_TEXT = {"derrumbe": "Derrumbe", "inundacion": "Inundación", "incendio": "
 DETECTED = {"derrumbe": "detectado", "inundacion": "detectada", "incendio": "detectado"}
 SEVERITY_TEXT = {"leve": "baja", "grave": "alta"}
 
+SimulatedNow = Query(0.0, ge=0.0, le=MAX_EXTRA_RAIN_MM)
 ExtraRain = Query(0.0, ge=0.0, le=MAX_EXTRA_RAIN_MM, description="Lluvia extra en 3 días (mm)")
 MonthRain = Query(
     None, ge=0.0, le=MAX_MONTH_RAIN_MM, description="Lluvia supuesta del mes anterior (mm)"
@@ -249,19 +250,32 @@ def create_app(
 
     @app.get("/api/risk")
     def risk(
-        extra_rain_mm: float = ExtraRain, month_rain_mm: float | None = MonthRain
+        extra_rain_mm: float = ExtraRain,
+        month_rain_mm: float | None = MonthRain,
+        simulated_now_mm: float = SimulatedNow,
     ) -> dict[str, Any]:
         try:
-            return risk_service.risk(extra_rain_mm, month_rain_mm, store.recent())
+            return risk_service.risk(
+                extra_rain_mm, month_rain_mm, store.recent(), simulated_now_mm=simulated_now_mm
+            )
         except RuntimeError as error:
             raise HTTPException(status_code=503, detail=str(error)) from error
 
     @app.get("/api/cells/{cell_id}/explanation")
     def explanation(
-        cell_id: str, extra_rain_mm: float = ExtraRain, month_rain_mm: float | None = MonthRain
+        cell_id: str,
+        extra_rain_mm: float = ExtraRain,
+        month_rain_mm: float | None = MonthRain,
+        simulated_now_mm: float = SimulatedNow,
     ) -> dict[str, Any]:
         try:
-            return risk_service.explain(cell_id, extra_rain_mm, month_rain_mm, store.recent())
+            return risk_service.explain(
+                cell_id,
+                extra_rain_mm,
+                month_rain_mm,
+                store.recent(),
+                simulated_now_mm=simulated_now_mm,
+            )
         except KeyError as error:
             raise HTTPException(status_code=404, detail=f"Unknown cell {cell_id}") from error
         except RuntimeError as error:

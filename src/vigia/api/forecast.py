@@ -20,7 +20,56 @@ log = logging.getLogger(__name__)
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 PAST_DAYS = 31
 FORECAST_DAYS = 3
-CACHE_TTL_S = 3600
+CACHE_TTL_S = 900
+
+
+@dataclass(frozen=True)
+class ShortForecast:
+    current_mm: float | None
+    current_interval_minutes: int | None
+    next_24h_mm: float | None
+    peak_hour_mm: float | None
+    max_hour_probability: int | None
+
+
+def parse_short_forecast(payload: dict[str, Any]) -> ShortForecast | None:
+    current = payload.get("current") or {}
+    if not current.get("time"):
+        return None
+    current_time = dt.datetime.fromisoformat(current["time"])
+    hourly = payload.get("hourly") or {}
+    end = current_time + dt.timedelta(hours=24)
+    times = hourly.get("time") or []
+    hours: list[tuple[int, float]] = []
+    for index, hour in enumerate(times):
+        hour_end = dt.datetime.fromisoformat(hour)
+        hour_start = hour_end - dt.timedelta(hours=1)
+        overlap = min(hour_end, end) - max(hour_start, current_time)
+        if overlap > dt.timedelta():
+            hours.append((index, overlap.total_seconds() / 3600))
+
+    precipitation = hourly.get("precipitation") or []
+    probabilities = hourly.get("precipitation_probability") or []
+    rain = [
+        (float(precipitation[i]), fraction)
+        for i, fraction in hours
+        if i < len(precipitation) and precipitation[i] is not None
+    ]
+    chances = [
+        int(probabilities[i])
+        for i, _ in hours
+        if i < len(probabilities) and probabilities[i] is not None
+    ]
+    complete = sum(fraction for _, fraction in hours) == 24
+    return ShortForecast(
+        current_mm=current.get("precipitation"),
+        current_interval_minutes=current["interval"] // 60 if current.get("interval") else None,
+        next_24h_mm=round(sum(mm * fraction for mm, fraction in rain), 1)
+        if complete and len(rain) == len(hours)
+        else None,
+        peak_hour_mm=max(mm for mm, _ in rain) if complete and len(rain) == len(hours) else None,
+        max_hour_probability=max(chances) if complete and len(chances) == len(hours) else None,
+    )
 
 
 @dataclass(frozen=True)
@@ -30,6 +79,7 @@ class RainSeries:
     today: dt.date
     source: str  # "open-meteo" or "snapshot"
     fetched_at: str
+    short_forecast: ShortForecast | None = None
 
 
 def parse_forecast(payload: dict[str, Any], source: str, fetched_at: str) -> RainSeries:
@@ -47,6 +97,7 @@ def parse_forecast(payload: dict[str, Any], source: str, fetched_at: str) -> Rai
         today=dates[-FORECAST_DAYS],
         source=source,
         fetched_at=fetched_at,
+        short_forecast=parse_short_forecast(payload),
     )
 
 
@@ -77,6 +128,8 @@ class ForecastProvider:
             "latitude": self._lat,
             "longitude": self._lon,
             "daily": "precipitation_sum",
+            "current": "precipitation",
+            "hourly": "precipitation,precipitation_probability",
             "past_days": PAST_DAYS,
             "forecast_days": FORECAST_DAYS,
             "timezone": "America/Bogota",

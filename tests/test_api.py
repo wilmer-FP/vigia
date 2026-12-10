@@ -1,6 +1,7 @@
 import datetime as dt
 import io
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,14 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from vigia.api.app import Settings, create_app, format_confidence
-from vigia.api.forecast import FORECAST_DAYS, PAST_DAYS, RainSeries, parse_forecast
+from vigia.api.forecast import (
+    FORECAST_DAYS,
+    PAST_DAYS,
+    RainSeries,
+    ShortForecast,
+    parse_forecast,
+    parse_short_forecast,
+)
 from vigia.api.reports import SCHEMA
 from vigia.api.service import RiskService, trigger_features
 from vigia.models.trigger import FEATURES as TRIGGER_FEATURES
@@ -111,9 +119,13 @@ ADMIN = {"Authorization": f"Bearer {ADMIN_TOKEN}"}
 
 
 def _make_client(
-    data_dir: Path, token: str | None = None, admin_token: str | None = ADMIN_TOKEN
+    data_dir: Path,
+    token: str | None = None,
+    admin_token: str | None = ADMIN_TOKEN,
+    *,
+    series: RainSeries | None = None,
 ) -> tuple[TestClient, FakeClassifier]:
-    service = RiskService(data_dir, FakeForecast(_series()))
+    service = RiskService(data_dir, FakeForecast(series or _series()))
     classifier = FakeClassifier()
     app = create_app(
         service=service,
@@ -179,6 +191,59 @@ def test_month_rain_overrides_antecedent_rain_proportionally() -> None:
     assert features["rain_prev_30d_mm"] == 300
     assert features["rain_prev_7d_mm"] == pytest.approx(70)
     assert features["rain_prev_3d_mm"] == pytest.approx(30)
+
+
+def test_current_rain_and_real_24h_forecast_drive_risk_with_optional_simulation(
+    data_dir: Path,
+) -> None:
+    report_path = data_dir / "models" / "trigger_report.json"
+    report = json.loads(report_path.read_text())
+    report["models"] = {
+        "baseline_rain_window": {
+            "test_at_medium_or_above": {"threshold": 40.6},
+            "test_at_high": {"threshold": 64.7},
+        }
+    }
+    report_path.write_text(json.dumps(report))
+    weather = ShortForecast(
+        current_mm=2,
+        current_interval_minutes=15,
+        next_24h_mm=40,
+        peak_hour_mm=5,
+        max_hour_probability=90,
+    )
+    client, _ = _make_client(data_dir, series=replace(_series(), short_forecast=weather))
+    dry_client, _ = _make_client(
+        data_dir, series=replace(_series(), short_forecast=replace(weather, current_mm=0))
+    )
+    assert dry_client.get("/api/risk").json()["trigger"]["level"] == "bajo"
+    for extra, level in [(0, "medio"), (25, "alto")]:
+        params = {"simulated_now_mm": extra}
+        risk = client.get("/api/risk", params=params).json()
+        assert risk["trigger"]["level"] == level
+        assert risk["rain"]["rain_window_mm"] == extra + 6
+        assert risk["weather_24h"]["next_24h_mm"] == 40
+        explanation = client.get("/api/cells/c-1/explanation", params=params).json()
+        assert explanation["risk_level"] == risk["cells"]["features"][0]["properties"]["risk_level"]
+
+
+def test_rolling_weather_forecast_excludes_elapsed_fraction_of_current_hour() -> None:
+    start = dt.datetime(2026, 11, 20, 23, 0)
+    hourly_times = [(start + dt.timedelta(hours=i)).isoformat() for i in range(26)]
+    weather = parse_short_forecast(
+        {
+            "current": {"time": "2026-11-20T23:15", "precipitation": 1, "interval": 900},
+            "hourly": {
+                "time": hourly_times,
+                "precipitation": [99, 4] + [1] * 23 + [8],
+                "precipitation_probability": [100] + [35] * 25,
+            },
+        }
+    )
+    assert weather is not None
+    assert weather.next_24h_mm == 28
+    assert weather.peak_hour_mm == 8
+    assert weather.max_hour_probability == 35
 
 
 def test_parse_forecast_marks_today_as_first_forecast_day() -> None:
