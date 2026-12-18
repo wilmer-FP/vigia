@@ -69,5 +69,5 @@ def sample_features(
         rasters = derived_rasters(elevation, abs(transform.a), row_lats)
         positions = np.flatnonzero(inside)
         for name, raster in rasters.items():
-            result.loc[positions, name] = raster[rows, cols]
+            result.loc[result.index[positions], name] = raster[rows, cols]
     return result
