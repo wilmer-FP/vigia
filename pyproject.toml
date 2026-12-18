@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vigia"
-version = "0.5.0"
+version = "0.6.0"
 description = "Landslide risk on a 100 m grid over Pamplona barrios, with citizen photo reports via Telegram."
 readme = "README.md"
 requires-python = ">=3.11"
