@@ -1,0 +1,52 @@
+name: Release
+
+# Publishes a GitHub release when a vX.Y.Z tag is pushed, with the notes of that
+# version from CHANGELOG.md. Run it by hand to publish a tag that already exists.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish, for example v0.5.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          lfs: false
+
+      - name: Check the tag
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not a vX.Y.Z tag"; exit 1
+          fi
+          version="${TAG#v}"
+          if ! git show "refs/tags/$TAG:pyproject.toml" | grep -qx "version = \"$version\""; then
+            echo "::error::pyproject.toml at $TAG does not say version $version"; exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Extract the notes from CHANGELOG.md
+        run: |
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && (/^## \[/ || /^\[[^]]+\]: /) { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [[ ! -s notes.md ]]; then
+            echo "::error::CHANGELOG.md has no section for $VERSION"; exit 1
+          fi
+
+      - name: Publish the release
+        run: gh release create "$TAG" --verify-tag --title "Vigía $TAG" --notes-file notes.md
