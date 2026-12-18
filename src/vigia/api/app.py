@@ -18,6 +18,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from dataclasses import asdict, dataclass
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Annotated, Any, Protocol
 
@@ -179,13 +180,20 @@ def report_message(report: Report, barrio: str, simulated: bool) -> str:
     return head + body + scenario + " El mapa ya se actualizó."
 
 
+def package_version() -> str:
+    try:
+        return version("vigia")
+    except PackageNotFoundError:  # running from a source tree that was not installed
+        return "0.0.0"
+
+
 def create_app(
     service: RiskService | None = None,
     data_dir: Path = DATA_DIR,
     classifier: ImageClassifier | None = None,
     settings: Settings | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="Vigía API", version="0.5.0")
+    app = FastAPI(title="Vigía API", version=package_version())
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
