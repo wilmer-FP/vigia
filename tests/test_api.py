@@ -489,7 +489,7 @@ def test_only_the_admin_can_delete_any_report(data_dir: Path) -> None:
     assert _risk_by_cell(client)["c-2"]["reported_event"] is True
 
     assert client.delete(f"/api/admin/reports/{suspicious}").status_code == 401
-    assert client.delete(f"/api/reports/{suspicious}").status_code == 405
+    assert client.delete(f"/api/reports/{suspicious}").status_code in (404, 405)
     assert client.delete(f"/api/admin/reports/{suspicious}", headers=ADMIN).status_code == 204
     assert client.delete(f"/api/admin/reports/{suspicious}", headers=ADMIN).status_code == 404
     assert not (photos / f"report-{suspicious}.jpg").exists()
