@@ -1,15 +1,21 @@
 name: Release
 
-# Publishes a GitHub release when a vX.Y.Z tag is pushed, with the notes of that
-# version from CHANGELOG.md. Run it by hand to publish a tag that already exists.
+# Publishes a GitHub release with the notes of its version from CHANGELOG.md.
+# - Pushing a vX.Y.Z tag publishes that tag.
+# - Running it by hand from the Actions page publishes a version at a given commit,
+#   creating the tag when it does not exist yet. No local git is needed.
 on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
-      tag:
-        description: Existing tag to publish, for example v0.5.0
+      version:
+        description: Version to publish, without the v (for example 0.6.0)
         required: true
+      target:
+        description: Commit or branch for a new tag (ignored if the tag exists)
+        required: true
+        default: main
 
 permissions:
   contents: write
@@ -18,7 +24,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+      VERSION_INPUT: ${{ inputs.version }}
+      TARGET_INPUT: ${{ inputs.target }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
@@ -26,16 +33,28 @@ jobs:
           fetch-depth: 0
           lfs: false
 
-      - name: Check the tag
+      - name: Resolve the version and the commit
         run: |
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::$TAG is not a vX.Y.Z tag"; exit 1
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="v${VERSION_INPUT#v}"
           fi
-          version="${TAG#v}"
-          if ! git show "refs/tags/$TAG:pyproject.toml" | grep -qx "version = \"$version\""; then
-            echo "::error::pyproject.toml at $TAG does not say version $version"; exit 1
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$tag is not a vX.Y.Z version"; exit 1
           fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            commit=$(git rev-parse "refs/tags/$tag^{commit}")
+          else
+            commit=$(git rev-parse --verify "origin/$TARGET_INPUT^{commit}" 2>/dev/null \
+              || git rev-parse --verify "$TARGET_INPUT^{commit}") \
+              || { echo "::error::$TARGET_INPUT is not a commit or branch"; exit 1; }
+          fi
+          version="${tag#v}"
+          if ! git show "$commit:pyproject.toml" | grep -qx "version = \"$version\""; then
+            echo "::error::pyproject.toml at ${commit:0:7} does not say version $version"; exit 1
+          fi
+          { echo "TAG=$tag"; echo "VERSION=$version"; echo "COMMIT=$commit"; } >> "$GITHUB_ENV"
 
       - name: Extract the notes from CHANGELOG.md
         run: |
@@ -49,4 +68,9 @@ jobs:
           fi
 
       - name: Publish the release
-        run: gh release create "$TAG" --verify-tag --title "Vigía $TAG" --notes-file notes.md
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "Vigía $TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" --target "$COMMIT" --title "Vigía $TAG" --notes-file notes.md
+          fi
