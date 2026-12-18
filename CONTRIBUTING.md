@@ -49,15 +49,17 @@ Para publicar una versión:
 
 1. En un pull request, mueve las entradas de "Sin publicar" de `CHANGELOG.md` a una sección nueva con la versión y la fecha.
 2. En el mismo pull request, actualiza la versión en `pyproject.toml` y en `web/package.json`.
-3. Después de fusionar, crea la etiqueta sobre ese commit de `main` y súbela:
+3. Después de fusionar, publica la versión de una de estas dos formas:
+   - **Desde GitHub:** pestaña **Actions** → **Release** → **Run workflow**, con la versión (por ejemplo `0.7.0`) y `main` como commit. Crea la etiqueta y el release.
+   - **Desde la terminal:**
 
-   ```bash
-   git switch main && git pull
-   git tag -a v0.7.0 -m "Vigía v0.7.0"
-   git push origin v0.7.0
-   ```
+     ```bash
+     git switch main && git pull
+     git tag -a v0.7.0 -m "Vigía v0.7.0"
+     git push origin v0.7.0
+     ```
 
-4. El flujo "Release" de GitHub Actions publica la versión con las notas del `CHANGELOG.md`. Falla si la etiqueta no coincide con `pyproject.toml`.
+4. El release lleva las notas de esa versión en `CHANGELOG.md`. El flujo falla si la versión no coincide con `pyproject.toml` en ese commit.
 
 ## Datos y privacidad
 
