@@ -1,5 +1,9 @@
 # Vigía
 
+[![CI](https://github.com/wilmer-FP/vigia/actions/workflows/ci.yml/badge.svg)](https://github.com/wilmer-FP/vigia/actions/workflows/ci.yml)
+[![Versión](https://img.shields.io/github/v/release/wilmer-FP/vigia)](https://github.com/wilmer-FP/vigia/releases)
+[![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
+
 Sistema de evaluación del riesgo de deslizamientos en barrios de ladera de Pamplona, Norte de Santander, Colombia. El análisis se realiza sobre una cuadrícula de 100 metros y se complementa con reportes fotográficos enviados por los ciudadanos a través de Telegram.
 
 **Estado:** etapa 5 de 6 (vista ciudadana, panel de administración e incendios).  
@@ -316,12 +320,6 @@ Es importante tener en cuenta algunas limitaciones de las fuentes utilizadas y d
 - **Puntos de referencia de los barrios:** OpenStreetMap Nominatim.
 - **Contexto de amenazas:** diagnóstico del PBOT de Pamplona (2015) y una tesis geotécnica de la UIS sobre los barrios de Pamplona.
 
-## Licencia
-
-El código se distribuye bajo la licencia [MIT](LICENSE).
-
-Los datos y modelos de terceros mantienen sus propias licencias, que se encuentran especificadas en el apartado de fuentes de datos.
-
 ## Chat web y despliegue en VPS
 
 Inicio y el mapa incluyen «Hablar con GeoAlertaBot»: foto, barrio o ubicación y la
@@ -346,3 +344,15 @@ abierta para recibir avisos; no se usa push del sistema operativo. Los avisos pe
 recuperarse al volver a abrir, si los reportes siguen en la ventana de 72 horas.
 
 Pruebas de notificaciones: `cd web` y `node --experimental-strip-types --test tests/notifications.test.ts`.
+
+## Versiones y contribución
+
+- Cambios de cada versión: [CHANGELOG.md](CHANGELOG.md). Versiones publicadas: [Releases](https://github.com/wilmer-FP/vigia/releases).
+- Cómo preparar el entorno, nombrar ramas y commits, y publicar una versión: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Cómo reportar una vulnerabilidad: [SECURITY.md](SECURITY.md).
+
+## Licencia
+
+El código se distribuye bajo la licencia [MIT](LICENSE).
+
+Los datos y modelos de terceros mantienen sus propias licencias, que se encuentran especificadas en el apartado de fuentes de datos.
